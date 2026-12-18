@@ -209,11 +209,9 @@ bundled with Visual Studio works.
 
 ## Updating to a new milestone
 
-1. Look up the Chrome Stable branch at <https://chromiumdash.appspot.com/branches>
-   and the matching `branch-heads/NNNN` in WebRTC.
-2. Update `VERSION`, check whether the patches still apply (drop or refresh
-   them), run the build and package scripts.
-3. Run the test consumer, then create a release tagged `m<milestone>`.
+See [`docs/UPGRADING.md`](docs/UPGRADING.md) for the step-by-step guide:
+finding the Stable branch, updating `VERSION`, building on each platform,
+fixing patches, testing, and publishing the release.
 
 ## License
 

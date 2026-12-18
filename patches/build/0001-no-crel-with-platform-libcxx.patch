@@ -1,0 +1,16 @@
+diff --git a/config/compiler/BUILD.gn b/config/compiler/BUILD.gn
+index 34dfbe1b8..685c1a17f 100644
+--- a/config/compiler/BUILD.gn
++++ b/config/compiler/BUILD.gn
+@@ -680,7 +680,10 @@ config("compiler") {
+     # TODO(crbug.com/376278218): This causes segfault on Linux ARM builds.
+     # It also causes segfault on Linux s390x:
+     # https://github.com/llvm/llvm-project/issues/149511
+-    if (is_linux && use_lld && current_cpu != "arm" && current_cpu != "s390x") {
++    # Not when building with the platform C++ library for use outside Chromium:
++    # consumers may link with GNU ld, which cannot read CREL objects.
++    if (is_linux && use_lld && use_custom_libcxx && current_cpu != "arm" &&
++        current_cpu != "s390x") {
+       cflags += [ "-Wa,--crel,--allow-experimental-crel" ]
+     }
+   }

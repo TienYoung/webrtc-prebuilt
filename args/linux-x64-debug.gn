@@ -13,4 +13,4 @@ rtc_enable_google_benchmarks = false
 rtc_rust = false   # webrtc.lib does not bundle the Rust std/cxx runtime; keep the lib C++-only
 target_os = "linux"
 target_cpu = "x64"
-use_sysroot = false   # TODO: verify on the Linux build host
+use_sysroot = false   # the Debian bullseye sysroot ships libstdc++ 10, too old for use_custom_libcxx=false (no std::make_unique_for_overwrite); build against the host libstdc++ (Ubuntu 24.04)

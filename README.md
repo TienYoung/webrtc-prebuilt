@@ -25,7 +25,8 @@ See [`VERSION`](VERSION).
 |---|---|---|
 | `webrtc-m159-windows-x64-release.zip` | Windows x64 | `/MT` (static, release) |
 | `webrtc-m159-windows-x64-debug.zip` | Windows x64 | `/MTd` (static, debug) |
-| `webrtc-m159-linux-x64-*.tar.xz` | Linux x64 | planned |
+| `webrtc-m159-linux-x64-release.tar.xz` | Linux x64 (glibc >= 2.39) | libstdc++ (GCC >= 13) |
+| `webrtc-m159-linux-x64-debug.tar.xz` | Linux x64 (glibc >= 2.39) | libstdc++ (GCC >= 13) |
 | `webrtc-m159-macos-universal-release.tar.xz` | macOS arm64 + x64 (universal), 12.0+ | system libc++ |
 | `webrtc-m159-macos-universal-debug.tar.xz` | macOS arm64 + x64 (universal), 12.0+ | system libc++ |
 
@@ -105,6 +106,19 @@ channel.
 - The libraries are built with clang-cl (Chromium's toolchain) and link with
   MSVC `link.exe`; the test consumer is built with Visual Studio 2026 `cl.exe`.
 
+### Requirements (Linux)
+
+- Built on Ubuntu 24.04 with Chromium's clang against the **host libstdc++**
+  (`use_sysroot = false`). Chromium's Debian bullseye sysroot ships
+  libstdc++ from GCC 10, which is too old for M159 once
+  `use_custom_libcxx = false`.
+- Target system needs **glibc >= 2.39** and **libstdc++ from GCC >= 13**
+  (Ubuntu 24.04+, Fedora 40+, Arch, ...). Older distributions such as
+  Ubuntu 22.04 or Debian 12 are not supported.
+- Use the default `_GLIBCXX_USE_CXX11_ABI=1` and C++20. The CMake target adds
+  `WEBRTC_POSIX`, `WEBRTC_LINUX` and links pthread, dl and X11 (libX11 must be
+  installed). ALSA, PulseAudio and PipeWire are loaded at runtime.
+
 ## Build configuration
 
 GN args live in [`args/`](args), one file per platform and configuration.
@@ -134,6 +148,19 @@ rtc_rust = false                  # the static lib does not carry the Rust runti
   The patch assigns `Rtx{}` instead. Not needed with libc++ on macOS (the
   unpatched file compiles), but it is applied everywhere so all platforms
   build the same source.
+- `0002-libstdcxx-nullptr_t-and-pair-lookup.patch`: two spots that only
+  compile with libc++/MSVC STL and fail against libstdc++ (Linux,
+  `use_custom_libcxx=false`): an unqualified `nullptr_t` in
+  `rtc_base/ssl_stream_adapter.h`, and a heterogeneous
+  `pair<string_view, bool>` lookup into a `flat_map` keyed by
+  `pair<string, bool>` in `call/payload_type_picker.cc`.
+- `build/0001-no-crel-with-platform-libcxx.patch` (applied to the separate
+  `src/build` checkout): Chromium assembles Linux objects with ELF CREL
+  relocations when linking with lld. GNU ld (binutils 2.42 on Ubuntu 24.04)
+  cannot read them, so CREL is turned off when `use_custom_libcxx=false`.
+
+Patches in `patches/*.patch` apply to `src/`; patches in `patches/<dir>/`
+apply to the nested git checkout `src/<dir>`.
 
 ## Building it yourself
 

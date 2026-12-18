@@ -1,0 +1,6 @@
+/build/
+/dist/
+/work/
+*.zip
+*.7z
+/test/build*/

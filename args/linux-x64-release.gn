@@ -1,0 +1,16 @@
+# linux-x64-release
+is_debug = false
+symbol_level = 1
+is_component_build = false
+is_official_build = false
+use_custom_libcxx = false
+use_rtti = true
+treat_warnings_as_errors = false
+rtc_include_tests = false
+rtc_build_examples = false
+rtc_build_tools = false
+rtc_enable_google_benchmarks = false
+rtc_rust = false   # webrtc.lib does not bundle the Rust std/cxx runtime; keep the lib C++-only
+target_os = "linux"
+target_cpu = "x64"
+use_sysroot = false   # TODO: verify on the Linux build host

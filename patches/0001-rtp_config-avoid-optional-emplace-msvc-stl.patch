@@ -1,0 +1,17 @@
+diff --git a/call/rtp_config.cc b/call/rtp_config.cc
+index e86a5a66a6..213b543781 100644
+--- a/call/rtp_config.cc
++++ b/call/rtp_config.cc
+@@ -254,7 +254,11 @@ RtpStreamConfig RtpConfig::GetStreamConfig(size_t index) const {
+   stream_config.raw_payload = raw_payload;
+   if (!rtx.ssrcs.empty()) {
+     RTC_DCHECK_EQ(ssrcs.size(), rtx.ssrcs.size());
+-    auto& stream_config_rtx = stream_config.rtx.emplace();
++    // Local patch: MSVC STL's std::optional::emplace() requires
++    // is_constructible_v<Rtx>, which clang evaluates as false for a nested
++    // struct with default member initializers. Assign instead.
++    stream_config.rtx = RtpStreamConfig::Rtx{};
++    auto& stream_config_rtx = *stream_config.rtx;
+     stream_config_rtx.ssrc = rtx.ssrcs[index];
+     stream_config_rtx.payload_type = rtx.payload_type;
+   }

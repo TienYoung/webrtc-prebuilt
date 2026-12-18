@@ -18,7 +18,7 @@ skip_sync=0
 repo=$(cd "$(dirname "$0")/.." && pwd)
 src="$checkout/src"
 # shellcheck disable=SC1090
-source <(grep -E '^[A-Z_]+=' "$repo/VERSION")
+eval "$(grep -E '^[A-Z_]+=' "$repo/VERSION")"  # bash 3.2 (macOS) cannot source a process substitution
 
 cd "$src"
 if [[ $skip_sync == 0 ]]; then

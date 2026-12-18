@@ -26,7 +26,8 @@ See [`VERSION`](VERSION).
 | `webrtc-m159-windows-x64-release.zip` | Windows x64 | `/MT` (static, release) |
 | `webrtc-m159-windows-x64-debug.zip` | Windows x64 | `/MTd` (static, debug) |
 | `webrtc-m159-linux-x64-*.tar.xz` | Linux x64 | planned |
-| `webrtc-m159-macos-universal-*.tar.xz` | macOS arm64 + x64, 12.0+ | planned |
+| `webrtc-m159-macos-universal-release.tar.xz` | macOS arm64 + x64 (universal), 12.0+ | system libc++ |
+| `webrtc-m159-macos-universal-debug.tar.xz` | macOS arm64 + x64 (universal), 12.0+ | system libc++ |
 
 Every archive extracts to one folder, e.g. `webrtc-m159-windows-x64/`:
 
@@ -60,6 +61,19 @@ The `webrtc::webrtc` imported target provides the include directories, the
 required defines and the system libraries. [`test/`](test) is a minimal working
 consumer that creates a `PeerConnectionFactory`, a `PeerConnection` and a data
 channel.
+
+### Requirements and gotchas (macOS)
+
+- **C++20**, macOS 12.0+ deployment target. `libwebrtc.a` is a universal
+  (arm64 + x86_64) archive built against the system libc++, so it links with
+  Xcode's AppleClang as is (`CMAKE_OSX_ARCHITECTURES="arm64;x86_64"` works).
+- **Defines** (added by the CMake target): `WEBRTC_POSIX`, `WEBRTC_MAC`.
+  Release consumers must define `NDEBUG` (CMake does this by default).
+- The CMake target links the needed system frameworks (Foundation, CoreAudio,
+  AudioToolbox, CoreMedia, VideoToolbox, AVFoundation, ScreenCaptureKit,
+  AppKit, ...).
+- The test consumer was built with Xcode 27.3 and run as both arm64 and
+  x86_64 (Rosetta), Release and Debug.
 
 ### Requirements and gotchas (Windows)
 
@@ -117,7 +131,9 @@ rtc_rust = false                  # the static lib does not carry the Rust runti
   `use_custom_libcxx=false`, `std::optional<RtpStreamConfig::Rtx>::emplace()`
   in `call/rtp_config.cc` fails to compile against the MSVC STL (clang sees the
   nested struct with default member initializers as not yet constructible).
-  The patch assigns `Rtx{}` instead.
+  The patch assigns `Rtx{}` instead. Not needed with libc++ on macOS (the
+  unpatched file compiles), but it is applied everywhere so all platforms
+  build the same source.
 
 ## Building it yourself
 

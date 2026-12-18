@@ -16,7 +16,7 @@ repo=$(cd "$(dirname "$0")/.." && pwd)
 src="$checkout/src"
 dist="$repo/dist"
 # shellcheck disable=SC1090
-source <(grep -E '^[A-Z_]+=' "$repo/VERSION")
+eval "$(grep -E '^[A-Z_]+=' "$repo/VERSION")"  # bash 3.2 (macOS) cannot source a process substitution
 
 case $platform in
   linux) tag=linux-x64; suffix= ;;
@@ -28,7 +28,9 @@ name="webrtc-m$WEBRTC_MILESTONE-$tag"
 copy_headers() { # <from> <to> [find exclusions...]
   local from=$1 to=$2; shift 2
   (cd "$from" && find . "$@" -type f \( -name '*.h' -o -name '*.hpp' -o -name '*.inc' \) -print0 |
-     xargs -0 -I{} install -D -m 644 {} "$to/{}")
+     while IFS= read -r -d '' f; do  # BSD install(1) has no -D
+       mkdir -p "$to/$(dirname "$f")"; cp "$f" "$to/$f"
+     done)
 }
 
 stage="$dist/stage"

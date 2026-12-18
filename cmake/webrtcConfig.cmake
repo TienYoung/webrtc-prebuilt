@@ -68,7 +68,9 @@ elseif(APPLE)
 else()
   target_compile_definitions(webrtc::webrtc INTERFACE WEBRTC_POSIX WEBRTC_LINUX)
   find_package(Threads REQUIRED)
-  target_link_libraries(webrtc::webrtc INTERFACE Threads::Threads dl)
+  # The ALSA/PulseAudio device modules call Xlib for keyboard state; ALSA,
+  # PulseAudio and PipeWire themselves are loaded at runtime with dlopen.
+  target_link_libraries(webrtc::webrtc INTERFACE Threads::Threads dl X11)
 endif()
 
 set(webrtc_FOUND TRUE)

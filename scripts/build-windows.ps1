@@ -31,23 +31,36 @@ function Invoke-Step([string]$what, [scriptblock]$cmd) {
     if ($LASTEXITCODE -ne 0) { throw "$what failed (exit $LASTEXITCODE)" }
 }
 
+# patches\*.patch apply to src\; patches\<dir>\*.patch apply to the separate
+# git checkout src\<dir> (e.g. patches\build -> src\build).
+function Get-Patches {
+    $root = Join-Path $Repo 'patches'
+    Get-ChildItem $root -Filter *.patch -File | Sort-Object Name |
+        ForEach-Object { [pscustomobject]@{ Dir = $Src; File = $_.FullName; Name = $_.Name } }
+    Get-ChildItem $root -Directory | ForEach-Object {
+        $d = $_
+        Get-ChildItem $d.FullName -Filter *.patch -File | Sort-Object Name |
+            ForEach-Object { [pscustomobject]@{ Dir = (Join-Path $Src $d.Name); File = $_.FullName; Name = "$($d.Name)/$($_.Name)" } }
+    }
+}
+
 Push-Location $Src
 try {
     if (-not $SkipSync) {
         # Drop local patches first so the checkout/sync is clean; they are re-applied below.
-        foreach ($p in Get-ChildItem (Join-Path $Repo 'patches') -Filter *.patch) {
-            git apply --reverse --check $p.FullName 2>$null
-            if ($LASTEXITCODE -eq 0) { Invoke-Step "revert $($p.Name)" { git apply --reverse $p.FullName } }
+        foreach ($p in Get-Patches) {
+            git -C $p.Dir apply --reverse --check $p.File 2>$null
+            if ($LASTEXITCODE -eq 0) { Invoke-Step "revert $($p.Name)" { git -C $p.Dir apply --reverse $p.File } }
         }
         Invoke-Step "fetch $($ver.WEBRTC_BRANCH)" { git fetch origin "+refs/$($ver.WEBRTC_BRANCH):refs/remotes/$($ver.WEBRTC_BRANCH)" }
         Invoke-Step "checkout $($ver.WEBRTC_COMMIT)" { git checkout -B "m$($ver.WEBRTC_MILESTONE)" $ver.WEBRTC_COMMIT }
         Invoke-Step 'gclient sync' { gclient sync -D --with_branch_heads }
     }
 
-    foreach ($p in Get-ChildItem (Join-Path $Repo 'patches') -Filter *.patch) {
-        git apply --reverse --check $p.FullName 2>$null
+    foreach ($p in Get-Patches) {
+        git -C $p.Dir apply --reverse --check $p.File 2>$null
         if ($LASTEXITCODE -eq 0) { Write-Host "==> $($p.Name) already applied"; continue }
-        Invoke-Step "apply $($p.Name)" { git apply $p.FullName }
+        Invoke-Step "apply $($p.Name)" { git -C $p.Dir apply $p.File }
     }
 
     $configs = if ($Config -eq 'All') { 'Release', 'Debug' } else { , $Config }

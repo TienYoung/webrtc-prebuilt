@@ -18,24 +18,37 @@ skip_sync=0
 repo=$(cd "$(dirname "$0")/.." && pwd)
 src="$checkout/src"
 # shellcheck disable=SC1090
-eval "$(grep -E '^[A-Z_]+=' "$repo/VERSION")"  # bash 3.2 (macOS) cannot source a process substitution
+eval "$(tr -d '\r' <"$repo/VERSION" | grep -E '^[A-Z_]+=')"  # not source <(...): bash 3.2 (macOS) cannot source a process substitution
+
+# patches/*.patch apply to src/; patches/<dir>/*.patch apply to the separate
+# git checkout src/<dir> (e.g. patches/build -> src/build).
+for_each_patch() { # <callback>
+  local p d
+  for p in "$repo"/patches/*.patch; do [[ -f "$p" ]] && "$1" "$src" "$p"; done
+  for d in "$repo"/patches/*/; do
+    for p in "$d"*.patch; do [[ -f "$p" ]] && "$1" "$src/$(basename "$d")" "$p"; done
+  done
+  return 0
+}
+revert_patch() { # <git dir> <patch>
+  if git -C "$1" apply --reverse --check "$2" 2>/dev/null; then git -C "$1" apply --reverse "$2"; fi
+}
+apply_patch() { # <git dir> <patch>
+  if git -C "$1" apply --reverse --check "$2" 2>/dev/null; then
+    echo "==> ${2#"$repo"/patches/} already applied"
+  else
+    echo "==> apply ${2#"$repo"/patches/}"; git -C "$1" apply "$2"
+  fi
+}
 
 cd "$src"
 if [[ $skip_sync == 0 ]]; then
-  for p in "$repo"/patches/*.patch; do
-    git apply --reverse --check "$p" 2>/dev/null && git apply --reverse "$p"
-  done
+  for_each_patch revert_patch
   git fetch origin "+refs/$WEBRTC_BRANCH:refs/remotes/$WEBRTC_BRANCH"
   git checkout -B "m$WEBRTC_MILESTONE" "$WEBRTC_COMMIT"
   gclient sync -D --with_branch_heads
 fi
-for p in "$repo"/patches/*.patch; do
-  if git apply --reverse --check "$p" 2>/dev/null; then
-    echo "==> $(basename "$p") already applied"
-  else
-    echo "==> apply $(basename "$p")"; git apply "$p"
-  fi
-done
+for_each_patch apply_patch
 
 configs=(release debug)
 [[ "$which" != all ]] && configs=("$which")

@@ -41,6 +41,9 @@ cmake/webrtcConfig.cmake
 LICENSE, PATENTS, VERSION
 ```
 
+On Linux and macOS the folder is `webrtc-m159-linux-x64/` or
+`webrtc-m159-macos-universal/` and the library is `lib/<Config>/libwebrtc.a`.
+
 Unpack the release and debug archives into the same directory to get both
 configurations under one `cmake/` folder.
 
@@ -63,32 +66,12 @@ required defines and the system libraries. [`test/`](test) is a minimal working
 consumer that creates a `PeerConnectionFactory`, a `PeerConnection` and a data
 channel.
 
-### Requirements and gotchas (macOS)
-
-- **C++20**, macOS 12.0+ deployment target. `libwebrtc.a` is a universal
-  (arm64 + x86_64) archive built against the system libc++, so it links with
-  Xcode's AppleClang as is (`CMAKE_OSX_ARCHITECTURES="arm64;x86_64"` works).
-- **Defines** (added by the CMake target): `WEBRTC_POSIX`, `WEBRTC_MAC`.
-  Release consumers must define `NDEBUG` (CMake does this by default).
-- The CMake target links the needed system frameworks (Foundation, CoreAudio,
-  AudioToolbox, CoreMedia, VideoToolbox, AVFoundation, ScreenCaptureKit,
-  AppKit, ...).
-- The test consumer was built with Xcode 27.3 and run as both arm64 and
-  x86_64 (Rosetta), Release and Debug.
-
-### Requirements and gotchas (Windows)
+### All platforms
 
 - **C++20.** WebRTC headers need it.
-- **Static CRT only.** The libs are built with `/MT` (Release) and `/MTd`
-  (Debug). Linking them into a `/MD` project fails with `LNK2038` mismatches.
-- **Debug uses `_ITERATOR_DEBUG_LEVEL=0`.** Chromium's toolchain builds Debug
-  with `_HAS_ITERATOR_DEBUGGING=0`. The CMake target adds
-  `_ITERATOR_DEBUG_LEVEL=0` to Debug consumers; every other static library
-  linked into the same Debug binary must use it too.
-- **Defines** (added by the CMake target): `WEBRTC_WIN`, `NOMINMAX`,
-  `WIN32_LEAN_AND_MEAN`, `_WIN32_WINNT=0x0A00`, `ABSL_ALLOCATOR_NOTHROW=1`.
-  Release builds must define `NDEBUG` (CMake does this by default), otherwise
-  WebRTC headers enable `RTC_DCHECK`s that the release lib does not match.
+- Release consumers must define `NDEBUG` (CMake does this by default),
+  otherwise WebRTC headers enable `RTC_DCHECK`s that the release lib does not
+  match.
 - **Video codecs.** `CreateBuiltinVideoEncoderFactory()` /
   `CreateBuiltinVideoDecoderFactory()` are *not* in the lib. Use the
   templates instead:
@@ -103,6 +86,32 @@ channel.
       webrtc::Dav1dDecoderTemplateAdapter>>();
   ```
   H.264 (OpenH264) is not enabled in these builds.
+- **Threads.** M159 has no worker thread: `CreatePeerConnectionFactory` takes
+  only the network and signaling threads. Create the audio device module on
+  the network thread (Debug builds check this), as `test/main.cc` does.
+
+### Requirements and gotchas (macOS)
+
+- macOS 12.0+ deployment target. `libwebrtc.a` is a universal
+  (arm64 + x86_64) archive built against the system libc++, so it links with
+  Xcode's AppleClang as is (`CMAKE_OSX_ARCHITECTURES="arm64;x86_64"` works).
+- **Defines** (added by the CMake target): `WEBRTC_POSIX`, `WEBRTC_MAC`.
+- The CMake target links the needed system frameworks (Foundation, CoreAudio,
+  AudioToolbox, CoreMedia, VideoToolbox, AVFoundation, ScreenCaptureKit,
+  AppKit, ...).
+- The test consumer was built with Xcode 27.3 and run as both arm64 and
+  x86_64 (Rosetta), Release and Debug.
+
+### Requirements and gotchas (Windows)
+
+- **Static CRT only.** The libs are built with `/MT` (Release) and `/MTd`
+  (Debug). Linking them into a `/MD` project fails with `LNK2038` mismatches.
+- **Debug uses `_ITERATOR_DEBUG_LEVEL=0`.** Chromium's toolchain builds Debug
+  with `_HAS_ITERATOR_DEBUGGING=0`. The CMake target adds
+  `_ITERATOR_DEBUG_LEVEL=0` to Debug consumers; every other static library
+  linked into the same Debug binary must use it too.
+- **Defines** (added by the CMake target): `WEBRTC_WIN`, `NOMINMAX`,
+  `WIN32_LEAN_AND_MEAN`, `_WIN32_WINNT=0x0A00`, `ABSL_ALLOCATOR_NOTHROW=1`.
 - The libraries are built with clang-cl (Chromium's toolchain) and link with
   MSVC `link.exe`; the test consumer is built with Visual Studio 2026 `cl.exe`.
 
@@ -115,7 +124,7 @@ channel.
 - Target system needs **glibc >= 2.39** and **libstdc++ from GCC >= 13**
   (Ubuntu 24.04+, Fedora 40+, Arch, ...). Older distributions such as
   Ubuntu 22.04 or Debian 12 are not supported.
-- Use the default `_GLIBCXX_USE_CXX11_ABI=1` and C++20. The CMake target adds
+- Use the default `_GLIBCXX_USE_CXX11_ABI=1`. The CMake target adds
   `WEBRTC_POSIX`, `WEBRTC_LINUX` and links pthread, dl and X11 (libX11 must be
   installed). ALSA, PulseAudio and PipeWire are loaded at runtime.
 
@@ -194,6 +203,9 @@ cmake -S test -B test/build -Dwebrtc_DIR=<extracted>\webrtc-m159-windows-x64\cma
 cmake --build test/build --config Release
 test\build\Release\webrtc_link_test.exe
 ```
+
+On Windows the Visual Studio 2026 generator needs a recent CMake; the one
+bundled with Visual Studio works.
 
 ## Updating to a new milestone
 
